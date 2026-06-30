@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>جدول يومي</title>
+
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#16263f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="جدول يومي">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+
+<style>
+  :root{
+    --navy-deep:#0a1322;
+    --navy:#16263f;
+    --navy-soft:#1f3656;
+    --gold:#cc9f4f;
+    --gold-light:#e3c184;
+    --paper:#f3f4f6;
+    --card:#ffffff;
+    --ink:#16202c;
+    --ink-soft:#5b6b7c;
+    --ink-faint:#9aa7b3;
+    --line:#e6e8eb;
+    --danger:#b3463f;
+    --shadow:0 1px 2px rgba(10,15,25,.05), 0 16px 40px rgba(10,15,25,.18);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(circle at 20% -10%, #1f3656 0%, transparent 55%),
+      linear-gradient(160deg, #0a1322 0%, #111d30 45%, #0a1322 100%);
+    background-attachment:fixed;
+    color:var(--ink);
+    font-family:'Segoe UI','Tahoma','Geneva','Arial',sans-serif;
+    min-height:100vh;
+    -webkit-tap-highlight-color:transparent;
+  }
+  #app{
+    max-width:480px;
+    margin:0 auto;
+    min-height:100vh;
+    background:var(--paper);
+    display:flex;
+    flex-direction:column;
+    position:relative;
+    box-shadow:var(--shadow);
+  }
+  @media(min-width:481px){
+    body{padding:28px 0;}
+    #app{min-height:calc(100vh - 56px); border-radius:22px; overflow:hidden;}
+  }
+
+  /* ===== Header (admin banner) ===== */
+  header{
+    position:sticky;
+    top:0;
+    z-index:20;
+    padding:calc(16px + env(safe-area-inset-top)) 18px 16px 18px;
+    background:
+      repeating-linear-gradient(90deg, rgba(255,255,255,.05) 0 1px, transparent 1px 64px),
+      repeating-linear-gradient(0deg, rgba(255,255,255,.05) 0 1px, transparent 1px 64px),
+      linear-gradient(135deg, var(--navy) 0%, var(--navy-deep) 100%);
+    color:#fff;
+    box-shadow:0 10px 24px rgba(10,15,25,.22);
+  }
+  .eyebrow{
+    font-size:11px;
+    letter-spacing:1px;
+    color:var(--gold-light);
+    font-weight:700;
+    margin:0 0 6px 0;
+    text-transform:uppercase;
+  }
+  .date-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+  }
+  .nav-btn{
+    width:36px;height:36px;
+    border-radius:50%;
+    border:1px solid rgba(255,255,255,.18);
+    background:rgba(255,255,255,.08);
+    color:#fff;
+    font-size:16px;
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;
+    flex:0 0 auto;
+  }
+  .nav-btn:active{background:rgba(255,255,255,.2);}
+  .date-center{
+    flex:1;
+    text-align:center;
+    position:relative;
+    overflow:hidden;
+  }
+  .date-main{
+    font-size:18px;
+    font-weight:800;
+    margin:0;
+    cursor:pointer;
+  }
+  .date-sub{
+    font-size:12px;
+    color:var(--gold-light);
+    margin:2px 0 0 0;
+  }
+  #dateInput{
+    position:absolute;
+    inset:0;
+    opacity:0;
+    width:100%;
+    height:100%;
+    cursor:pointer;
+  }
+  .today-pill{
+    font-size:11px;
+    color:var(--navy-deep);
+    background:var(--gold-light);
+    border:none;
+    border-radius:999px;
+    padding:5px 12px;
+    margin-top:10px;
+    cursor:pointer;
+    font-weight:700;
+    display:none;
+  }
+  .today-pill.show{display:inline-block;}
+
+  /* ===== Day arc ===== */
+  .arc-wrap{
+    margin:14px 0 0 0;
+    direction:ltr;
+  }
+  .arc-label{
+    direction:rtl;
+    font-size:11px;
+    color:rgba(255,255,255,.55);
+    margin-bottom:6px;
+    text-align:right;
+  }
+  .arc-bar{
+    position:relative;
+    height:20px;
+    border-radius:10px;
+    background:linear-gradient(to right,
+      #0e1730 0%, #232a55 18%, #c97a4a 27%, #f0c178 37%,
+      #d9e7ec 50%, #f0c178 62%, #d9714e 75%, #4c3a6e 84%,
+      #1c2747 94%, #0e1730 100%);
+    cursor:pointer;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);
+  }
+  .arc-now{
+    position:absolute;
+    top:-4px;
+    width:3px;
+    height:28px;
+    background:#fff;
+    border-radius:2px;
+    box-shadow:0 0 0 1px rgba(0,0,0,.3), 0 0 8px rgba(255,255,255,.9);
+    transform:translateX(-50%);
+    pointer-events:none;
+  }
+  .arc-ticks{
+    display:flex;
+    justify-content:space-between;
+    font-size:9.5px;
+    color:rgba(255,255,255,.4);
+    margin-top:4px;
+    padding:0 1px;
+  }
+
+  /* ===== Hour list ===== */
+  main{
+    flex:1;
+    padding:8px 0 110px 0;
+  }
+  .hour-row{
+    display:flex;
+    align-items:flex-start;
+    gap:12px;
+    padding:13px 16px;
+    cursor:pointer;
+    border-bottom:1px solid var(--line);
+  }
+  .hour-row:active{background:#ecedf0;}
+  .hour-row.is-now{background:#fbf3e3;}
+  .hour-row.is-now .hour-time{color:var(--navy);}
+  .hour-time{
+    flex:0 0 44px;
+    padding-top:7px;
+    font-size:12.5px;
+    font-weight:700;
+    color:var(--ink-soft);
+    direction:ltr;
+    text-align:left;
+  }
+  .hour-time small{
+    display:block;
+    font-weight:400;
+    font-size:10.5px;
+    color:var(--ink-faint);
+  }
+  .hour-badge{
+    flex:0 0 38px;
+    width:38px;height:38px;
+    border-radius:50%;
+    background:var(--line);
+    display:flex;align-items:center;justify-content:center;
+    font-size:17px;
+  }
+  .hour-content{
+    flex:1;
+    min-width:0;
+    padding-top:5px;
+  }
+  .hour-empty{
+    color:var(--ink-faint);
+    font-size:13.5px;
+    padding-top:2px;
+  }
+  .hour-activity-title{
+    font-size:14.5px;
+    font-weight:700;
+    color:var(--ink);
+  }
+  .hour-activity-time{
+    font-size:11.5px;
+    color:var(--ink-soft);
+    margin-top:2px;
+    direction:ltr;
+    unicode-bidi:plaintext;
+  }
+  .hour-activity-note{
+    font-size:12.5px;
+    color:var(--ink-soft);
+    margin-top:3px;
+  }
+
+  /* ===== Modal ===== */
+  .overlay{
+    position:fixed;
+    inset:0;
+    background:rgba(8,12,20,.55);
+    display:none;
+    align-items:flex-end;
+    justify-content:center;
+    z-index:50;
+  }
+  .overlay.open{display:flex;}
+  .sheet{
+    background:var(--card);
+    width:100%;
+    max-width:480px;
+    border-radius:22px 22px 0 0;
+    padding:18px 18px calc(18px + env(safe-area-inset-bottom)) 18px;
+    box-shadow:0 -10px 40px rgba(10,15,25,.3);
+    max-height:88vh;
+    overflow-y:auto;
+  }
+  .sheet-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom:14px;
+  }
+  .sheet-title{
+    font-size:15px;
+    font-weight:800;
+    color:var(--navy);
+  }
+  .sheet-close{
+    width:30px;height:30px;
+    border-radius:50%;
+    border:none;
+    background:var(--paper);
+    color:var(--ink-soft);
+    font-size:15px;
+    cursor:pointer;
+  }
+  .field-row{
+    display:flex;
+    gap:10px;
+    margin-bottom:14px;
+  }
+  .field{
+    flex:1;
+  }
+  .field-label{
+    font-size:11px;
+    color:var(--ink-soft);
+    font-weight:700;
+    margin-bottom:5px;
+    display:block;
+  }
+  .field input, .field select{
+    width:100%;
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:9px 10px;
+    font-size:14px;
+    font-family:inherit;
+    color:var(--ink);
+    background:var(--paper);
+  }
+  .field input[type="time"]{ direction:ltr; text-align:center; }
+  .field input:focus, .field select:focus{outline:2px solid var(--gold); border-color:var(--gold);}
+
+  .cat-grid{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:8px;
+    margin-bottom:14px;
+  }
+  .cat-tile{
+    border:1.5px solid var(--line);
+    background:var(--card);
+    border-radius:12px;
+    padding:9px 4px;
+    text-align:center;
+    cursor:pointer;
+    transition:transform .08s ease;
+  }
+  .cat-tile:active{transform:scale(.95);}
+  .cat-emoji{font-size:20px;display:block;}
+  .cat-label{font-size:10.5px;color:var(--ink-soft);margin-top:3px;display:block;}
+  .cat-tile.selected{
+    border-color:var(--cat-color, var(--gold));
+    background:var(--cat-bg, #fff8ea);
+  }
+  .cat-tile.selected .cat-label{color:var(--ink); font-weight:700;}
+  .cat-tile.add-new .cat-emoji{color:var(--ink-faint);}
+
+  .new-cat-form{
+    display:none;
+    gap:8px;
+    margin-bottom:14px;
+    background:var(--paper);
+    border-radius:12px;
+    padding:10px;
+  }
+  .new-cat-form.show{display:flex;}
+  .new-cat-form input{
+    border:1px solid var(--line);
+    border-radius:8px;
+    padding:8px;
+    font-size:13px;
+    background:#fff;
+  }
+  .new-cat-form input.emoji{width:48px; text-align:center;}
+  .new-cat-form input.name{flex:1;}
+  .new-cat-form button{
+    border:none;
+    background:var(--navy);
+    color:#fff;
+    border-radius:8px;
+    padding:0 12px;
+    font-size:13px;
+    cursor:pointer;
+  }
+
+  .note-input{
+    width:100%;
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:10px 12px;
+    font-size:14px;
+    font-family:inherit;
+    color:var(--ink);
+    margin-bottom:16px;
+    background:var(--paper);
+  }
+  .note-input:focus{outline:2px solid var(--gold); border-color:var(--gold);}
+
+  .sheet-actions{
+    display:flex;
+    gap:10px;
+  }
+  .btn{
+    flex:1;
+    border:none;
+    border-radius:12px;
+    padding:13px 10px;
+    font-size:14.5px;
+    font-weight:700;
+    cursor:pointer;
+  }
+  .btn-save{background:var(--navy); color:#fff;}
+  .btn-delete{background:#f7e9e7; color:var(--danger);}
+  .btn-delete[disabled]{opacity:.4; cursor:not-allowed;}
+
+  .toast{
+    position:fixed;
+    bottom:24px;
+    left:50%;
+    transform:translateX(-50%) translateY(10px);
+    background:var(--navy);
+    color:#fff;
+    font-size:13px;
+    padding:9px 16px;
+    border-radius:999px;
+    opacity:0;
+    transition:opacity .25s, transform .25s;
+    pointer-events:none;
+    z-index:60;
+  }
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+
+  .loading-row{
+    padding:40px 16px;
+    text-align:center;
+    color:var(--ink-faint);
+    font-size:13px;
+  }
+
+  .install-banner{
+    display:none;
+    align-items:center;
+    gap:10px;
+    background:#fff8ea;
+    border:1px solid #ecd9ab;
+    color:var(--navy);
+    font-size:12.5px;
+    padding:10px 14px;
+    margin:10px 16px 0 16px;
+    border-radius:12px;
+  }
+  .install-banner.show{display:flex;}
+  .install-banner button{
+    margin-right:auto;
+    background:var(--navy);
+    color:#fff;
+    border:none;
+    border-radius:8px;
+    padding:6px 12px;
+    font-size:12px;
+    cursor:pointer;
+  }
+
+  :focus-visible{outline:2px solid var(--gold); outline-offset:2px;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header>
+    <p class="eyebrow">تنظيم الوقت</p>
+    <div class="date-row">
+      <button class="nav-btn" id="prevBtn" aria-label="اليوم السابق">‹</button>
+      <div class="date-center">
+        <p class="date-main" id="dateMain">—</p>
+        <p class="date-sub" id="dateSub">—</p>
+        <input type="date" id="dateInput" aria-label="اختيار تاريخ">
+      </div>
+      <button class="nav-btn" id="nextBtn" aria-label="اليوم التالي">›</button>
+    </div>
+    <div style="text-align:center;">
+      <button class="today-pill" id="todayPill">اليوم</button>
+    </div>
+
+    <div class="arc-wrap">
+      <div class="arc-label">مسار اليوم</div>
+      <div class="arc-bar" id="arcBar">
+        <div class="arc-now" id="arcNow" style="display:none;"></div>
+      </div>
+      <div class="arc-ticks">
+        <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="install-banner" id="installBanner">
+    <span>ثبّت التطبيق على شاشتك الرئيسية ليعمل كتطبيق مستقل</span>
+    <button id="installBtn">تثبيت</button>
+  </div>
+
+  <main id="hourList">
+    <div class="loading-row">جارٍ التحميل…</div>
+  </main>
+
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div class="sheet-title" id="sheetTitle">—</div>
+      <button class="sheet-close" id="closeSheet">✕</button>
+    </div>
+
+    <div class="field-row">
+      <div class="field">
+        <label class="field-label">الوقت</label>
+        <input type="time" id="timeInput">
+      </div>
+      <div class="field">
+        <label class="field-label">المدة</label>
+        <select id="durationSelect">
+          <option value="15">15 دقيقة</option>
+          <option value="30">30 دقيقة</option>
+          <option value="45">45 دقيقة</option>
+          <option value="60" selected>ساعة</option>
+          <option value="90">ساعة ونصف</option>
+          <option value="120">ساعتان</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="cat-grid" id="catGrid"></div>
+
+    <div class="new-cat-form" id="newCatForm">
+      <input class="emoji" id="newCatEmoji" maxlength="2" placeholder="🙂">
+      <input class="name" id="newCatName" placeholder="اسم الفئة الجديدة">
+      <button id="newCatSave">إضافة</button>
+    </div>
+
+    <input type="text" class="note-input" id="noteInput" placeholder="ملاحظة (اختياري) — مثل: سورة الكهف">
+
+    <div class="sheet-actions">
+      <button class="btn btn-delete" id="deleteBtn">حذف</button>
+      <button class="btn btn-save" id="saveBtn">حفظ</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+
+  /* ---------- Categories ---------- */
+  var DEFAULT_CATEGORIES = [
+    {id:'prayer',   label:'صلاة',  emoji:'🕌', hue:160},
+    {id:'quran',    label:'قرآن',  emoji:'📿', hue:200},
+    {id:'reading',  label:'قراءة', emoji:'📚', hue:230},
+    {id:'sport',    label:'رياضة', emoji:'🏃', hue:8},
+    {id:'learning', label:'تعلم',  emoji:'🎓', hue:265},
+    {id:'sleep',    label:'نوم',   emoji:'😴', hue:300},
+    {id:'work',     label:'عمل',   emoji:'💼', hue:70},
+    {id:'food',     label:'طعام',  emoji:'🍽️', hue:95},
+    {id:'rest',     label:'راحة',  emoji:'☕', hue:35},
+    {id:'family',   label:'عائلة', emoji:'👨‍👩‍👧', hue:130},
+    {id:'other',    label:'أخرى',  emoji:'✨', hue:0, gray:true}
+  ];
+
+  var CUSTOM_CAT_KEY = 'custom_categories';
+  var categories = DEFAULT_CATEGORIES.slice();
+
+  function catColor(cat, alpha){
+    if(cat.gray) return 'hsla(210,8%,45%,'+alpha+')';
+    return 'hsla('+cat.hue+',50%,38%,'+alpha+')';
+  }
+  function catBg(cat){
+    if(cat.gray) return 'hsl(210,15%,95%)';
+    return 'hsl('+cat.hue+',60%,95%)';
+  }
+  function findCat(id){
+    for(var i=0;i<categories.length;i++){ if(categories[i].id===id) return categories[i]; }
+    return null;
+  }
+
+  /* ---------- Storage helpers ---------- */
+  async function storageGet(key){
+    try{
+      var r = await window.storage.get(key, false);
+      return r ? r.value : null;
+    }catch(e){ return null; }
+  }
+  async function storageSet(key, value){
+    try{ await window.storage.set(key, value, false); }catch(e){ /* ignore */ }
+  }
+
+  async function loadCustomCategories(){
+    var raw = await storageGet(CUSTOM_CAT_KEY);
+    if(!raw) return;
+    try{
+      var arr = JSON.parse(raw);
+      categories = DEFAULT_CATEGORIES.concat(arr);
+    }catch(e){}
+  }
+  async function saveCustomCategories(){
+    var custom = categories.slice(DEFAULT_CATEGORIES.length);
+    await storageSet(CUSTOM_CAT_KEY, JSON.stringify(custom));
+  }
+
+  function dayKey(date){
+    return 'day_' + date.getFullYear() + '-' + pad(date.getMonth()+1) + '-' + pad(date.getDate());
+  }
+  async function loadDay(date){
+    var raw = await storageGet(dayKey(date));
+    if(!raw) return {};
+    try{ return JSON.parse(raw); }catch(e){ return {}; }
+  }
+  async function saveDay(date, data){
+    await storageSet(dayKey(date), JSON.stringify(data));
+  }
+
+  /* ---------- Date / time helpers ---------- */
+  function pad(n){ return n<10 ? '0'+n : ''+n; }
+  function sameDay(a,b){
+    return a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate();
+  }
+  function isoDateValue(date){
+    return date.getFullYear()+'-'+pad(date.getMonth()+1)+'-'+pad(date.getDate());
+  }
+  function fmtGregorian(date){
+    try{
+      return new Intl.DateTimeFormat('ar', {weekday:'long', day:'numeric', month:'long', year:'numeric', numberingSystem:'latn'}).format(date);
+    }catch(e){ return date.toDateString(); }
+  }
+  function fmtHijri(date){
+    try{
+      return new Intl.DateTimeFormat('ar', {calendar:'islamic', day:'numeric', month:'long', year:'numeric', numberingSystem:'latn'}).format(date) + ' هـ';
+    }catch(e){ return ''; }
+  }
+  function fmtHour(h){
+    var period = h < 12 ? 'ص' : 'م';
+    var h12 = h % 12; if(h12===0) h12 = 12;
+    return {main: h12 + ':00', period: period};
+  }
+  function addMinutes(timeStr, mins){
+    var parts = timeStr.split(':');
+    var total = parseInt(parts[0],10)*60 + parseInt(parts[1],10) + mins;
+    total = ((total % 1440) + 1440) % 1440;
+    var h = Math.floor(total/60), m = total%60;
+    return pad(h)+':'+pad(m);
+  }
+  function durationLabel(mins){
+    if(mins===60) return 'ساعة';
+    if(mins===90) return 'ساعة ونصف';
+    if(mins===120) return 'ساعتان';
+    return mins+' د';
+  }
+
+  /* ---------- State ---------- */
+  var currentDate = new Date();
+  currentDate.setHours(0,0,0,0);
+  var dayData = {};
+  var editingHour = null;
+  var pendingCatId = null;
+
+  /* ---------- Elements ---------- */
+  var dateMain = document.getElementById('dateMain');
+  var dateSub = document.getElementById('dateSub');
+  var dateInput = document.getElementById('dateInput');
+  var todayPill = document.getElementById('todayPill');
+  var hourList = document.getElementById('hourList');
+  var arcNow = document.getElementById('arcNow');
+  var arcBar = document.getElementById('arcBar');
+  var overlay = document.getElementById('overlay');
+  var sheetTitle = document.getElementById('sheetTitle');
+  var catGrid = document.getElementById('catGrid');
+  var noteInput = document.getElementById('noteInput');
+  var timeInput = document.getElementById('timeInput');
+  var durationSelect = document.getElementById('durationSelect');
+  var saveBtn = document.getElementById('saveBtn');
+  var deleteBtn = document.getElementById('deleteBtn');
+  var newCatForm = document.getElementById('newCatForm');
+  var toast = document.getElementById('toast');
+  var installBanner = document.getElementById('installBanner');
+  var installBtn = document.getElementById('installBtn');
+
+  /* ---------- Rendering ---------- */
+  function renderHeader(){
+    dateMain.textContent = fmtGregorian(currentDate);
+    dateSub.textContent = fmtHijri(currentDate);
+    dateInput.value = isoDateValue(currentDate);
+    var today = new Date(); today.setHours(0,0,0,0);
+    todayPill.classList.toggle('show', !sameDay(currentDate, today));
+
+    var now = new Date();
+    if(sameDay(currentDate, today)){
+      var pct = ((now.getHours()*60+now.getMinutes())/1440)*100;
+      arcNow.style.left = pct+'%';
+      arcNow.style.display = 'block';
+    } else {
+      arcNow.style.display = 'none';
+    }
+  }
+
+  function renderHourList(){
+    hourList.innerHTML = '';
+    var today = new Date(); today.setHours(0,0,0,0);
+    var isToday = sameDay(currentDate, today);
+    var nowHour = new Date().getHours();
+
+    for(var h=0; h<24; h++){
+      var row = document.createElement('div');
+      row.className = 'hour-row' + (isToday && h===nowHour ? ' is-now' : '');
+      row.setAttribute('role','button');
+      row.setAttribute('tabindex','0');
+      row.dataset.hour = h;
+
+      var t = fmtHour(h);
+      var timeCol = document.createElement('div');
+      timeCol.className = 'hour-time';
+      timeCol.innerHTML = t.main + '<small>'+t.period+'</small>';
+
+      var badge = document.createElement('div');
+      badge.className = 'hour-badge';
+
+      var content = document.createElement('div');
+      content.className = 'hour-content';
+
+      var entry = dayData[h];
+      if(entry && findCat(entry.cat)){
+        var cat = findCat(entry.cat);
+        badge.style.background = catBg(cat);
+        badge.textContent = cat.emoji;
+
+        var titleDiv = document.createElement('div');
+        titleDiv.className = 'hour-activity-title';
+        titleDiv.textContent = cat.label;
+        content.appendChild(titleDiv);
+
+        var startT = entry.time || (pad(h)+':00');
+        var dur = entry.duration || 60;
+        var endT = addMinutes(startT, dur);
+        var timeDiv = document.createElement('div');
+        timeDiv.className = 'hour-activity-time';
+        timeDiv.textContent = startT+' – '+endT;
+        content.appendChild(timeDiv);
+
+        if(entry.note){
+          var noteDiv = document.createElement('div');
+          noteDiv.className = 'hour-activity-note';
+          noteDiv.textContent = entry.note;
+          content.appendChild(noteDiv);
+        }
+      } else {
+        badge.textContent = '+';
+        badge.style.color = 'var(--ink-faint)';
+        var empty = document.createElement('div');
+        empty.className = 'hour-empty';
+        empty.textContent = 'إضافة نشاط';
+        content.appendChild(empty);
+      }
+
+      row.appendChild(timeCol);
+      row.appendChild(badge);
+      row.appendChild(content);
+      row.addEventListener('click', function(){
+        openSheet(parseInt(this.dataset.hour,10));
+      });
+      row.addEventListener('keydown', function(e){
+        if(e.key==='Enter' || e.key===' '){ e.preventDefault(); openSheet(parseInt(this.dataset.hour,10)); }
+      });
+      hourList.appendChild(row);
+    }
+  }
+
+  function renderCatGrid(){
+    catGrid.innerHTML = '';
+    categories.forEach(function(cat){
+      var tile = document.createElement('div');
+      tile.className = 'cat-tile' + (cat.id===pendingCatId ? ' selected' : '');
+      tile.style.setProperty('--cat-color', catColor(cat,1));
+      tile.style.setProperty('--cat-bg', catBg(cat));
+      tile.innerHTML = '<span class="cat-emoji">'+cat.emoji+'</span><span class="cat-label">'+cat.label+'</span>';
+      tile.addEventListener('click', function(){
+        pendingCatId = cat.id;
+        newCatForm.classList.remove('show');
+        renderCatGrid();
+      });
+      catGrid.appendChild(tile);
+    });
+    var addTile = document.createElement('div');
+    addTile.className = 'cat-tile add-new';
+    addTile.innerHTML = '<span class="cat-emoji">＋</span><span class="cat-label">فئة جديدة</span>';
+    addTile.addEventListener('click', function(){
+      newCatForm.classList.toggle('show');
+    });
+    catGrid.appendChild(addTile);
+  }
+
+  /* ---------- Sheet (modal) ---------- */
+  function openSheet(hour){
+    editingHour = hour;
+    var t = fmtHour(hour);
+    var t2 = fmtHour((hour+1)%24);
+    sheetTitle.textContent = t.main+' '+t.period+' — '+t2.main+' '+t2.period;
+    var entry = dayData[hour];
+    pendingCatId = entry ? entry.cat : null;
+    noteInput.value = entry && entry.note ? entry.note : '';
+    timeInput.value = entry && entry.time ? entry.time : (pad(hour)+':00');
+    durationSelect.value = entry && entry.duration ? String(entry.duration) : '60';
+    deleteBtn.disabled = !entry;
+    newCatForm.classList.remove('show');
+    document.getElementById('newCatEmoji').value = '';
+    document.getElementById('newCatName').value = '';
+    renderCatGrid();
+    overlay.classList.add('open');
+  }
+  function closeSheet(){
+    overlay.classList.remove('open');
+    editingHour = null;
+  }
+
+  function showToast(msg){
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(function(){ toast.classList.remove('show'); }, 1500);
+  }
+
+  /* ---------- Actions ---------- */
+  async function saveEntry(){
+    if(editingHour===null) return;
+    if(!pendingCatId){
+      showToast('اختر فئة أولاً');
+      return;
+    }
+    var timeVal = timeInput.value || (pad(editingHour)+':00');
+    var targetHour = parseInt(timeVal.split(':')[0],10);
+    var durationVal = parseInt(durationSelect.value,10) || 60;
+
+    if(targetHour !== editingHour){
+      delete dayData[editingHour];
+    }
+    dayData[targetHour] = {
+      cat: pendingCatId,
+      note: noteInput.value.trim(),
+      time: timeVal,
+      duration: durationVal
+    };
+    await saveDay(currentDate, dayData);
+    renderHourList();
+    closeSheet();
+    showToast('تم الحفظ');
+  }
+  async function deleteEntry(){
+    if(editingHour===null) return;
+    delete dayData[editingHour];
+    await saveDay(currentDate, dayData);
+    renderHourList();
+    closeSheet();
+    showToast('تم الحذف');
+  }
+  async function addCustomCategory(){
+    var emoji = document.getElementById('newCatEmoji').value.trim() || '⭐';
+    var name = document.getElementById('newCatName').value.trim();
+    if(!name){ showToast('اكتب اسم الفئة'); return; }
+    var hue = (categories.length * 47) % 360;
+    var id = 'custom_' + Date.now();
+    categories.push({id:id, label:name, emoji:emoji, hue:hue});
+    await saveCustomCategories();
+    pendingCatId = id;
+    newCatForm.classList.remove('show');
+    document.getElementById('newCatEmoji').value = '';
+    document.getElementById('newCatName').value = '';
+    renderCatGrid();
+  }
+
+  async function setDate(newDate){
+    currentDate = newDate;
+    currentDate.setHours(0,0,0,0);
+    renderHeader();
+    hourList.innerHTML = '<div class="loading-row">جارٍ التحميل…</div>';
+    dayData = await loadDay(currentDate);
+    renderHourList();
+  }
+
+  /* ---------- Wiring ---------- */
+  document.getElementById('prevBtn').addEventListener('click', function(){
+    var d = new Date(currentDate); d.setDate(d.getDate()-1); setDate(d);
+  });
+  document.getElementById('nextBtn').addEventListener('click', function(){
+    var d = new Date(currentDate); d.setDate(d.getDate()+1); setDate(d);
+  });
+  todayPill.addEventListener('click', function(){
+    setDate(new Date());
+  });
+  dateInput.addEventListener('change', function(){
+    var parts = this.value.split('-');
+    if(parts.length===3){
+      var d = new Date(parseInt(parts[0],10), parseInt(parts[1],10)-1, parseInt(parts[2],10));
+      setDate(d);
+    }
+  });
+  document.getElementById('closeSheet').addEventListener('click', closeSheet);
+  overlay.addEventListener('click', function(e){ if(e.target===overlay) closeSheet(); });
+  saveBtn.addEventListener('click', saveEntry);
+  deleteBtn.addEventListener('click', deleteEntry);
+  document.getElementById('newCatSave').addEventListener('click', addCustomCategory);
+  arcBar.addEventListener('click', function(e){
+    var rect = arcBar.getBoundingClientRect();
+    var pct = (e.clientX - rect.left) / rect.width;
+    var hour = Math.max(0, Math.min(23, Math.floor(pct*24)));
+    var row = hourList.querySelector('[data-hour="'+hour+'"]');
+    if(row) row.scrollIntoView({behavior:'smooth', block:'center'});
+  });
+
+  /* ---------- PWA install ---------- */
+  var deferredInstallEvent = null;
+  window.addEventListener('beforeinstallprompt', function(e){
+    e.preventDefault();
+    deferredInstallEvent = e;
+    installBanner.classList.add('show');
+  });
+  installBtn.addEventListener('click', function(){
+    if(deferredInstallEvent){
+      deferredInstallEvent.prompt();
+      deferredInstallEvent.userChoice.then(function(){
+        installBanner.classList.remove('show');
+        deferredInstallEvent = null;
+      });
+    }
+  });
+  window.addEventListener('appinstalled', function(){
+    installBanner.classList.remove('show');
+  });
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', function(){
+      navigator.serviceWorker.register('service-worker.js').catch(function(){ /* ignore on file:// */ });
+    });
+  }
+
+  /* ---------- Init ---------- */
+  (async function init(){
+    await loadCustomCategories();
+    await setDate(new Date());
+  })();
+
+})();
+</script>
+</body>
+</html>
